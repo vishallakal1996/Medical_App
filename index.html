@@ -161,15 +161,14 @@ label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:8px 0
  <div id="mNew" class="warn" style="display:none;background:#ccfbf1;color:#115e59;border-color:#0f766e">New barcode — enter the medicine details once, then add stock from Purchases.</div>
  <label for="mName">1. Medicine name</label><input id="mName" placeholder="e.g. Sinarest Plus Syp, Arflur P Tab">
  <label for="mType">2. Medicine type</label><select id="mType"><option>Tablet</option><option>Capsule</option><option>Syrup</option><option>Drops</option><option>Injection</option><option>Ointment</option><option>Powder</option><option>Rotacap</option><option>Other</option></select>
+ <label for="mPack">3. Quantity</label><input id="mPack" placeholder="1, 2, 10, 15, 75ML, 100ML, 60CA">
  <div class="grid">
-  <div><label for="mPack">3. Pack size</label><input id="mPack" placeholder="10T, 15T, 60CA, 75ML" oninput="packU()"></div>
-  <div><label for="mUnits">4. Units per pack</label><input id="mUnits" type="number" min="1" inputmode="numeric" placeholder="10, 15, 60, 1" oninput="this.dataset.m=1"></div>
-  <div><label for="mHsn">5. HSN code</label><input id="mHsn" inputmode="numeric" placeholder="30049069"></div>
-  <div><label for="mGst">6. GST %</label><select id="mGst"><option>0</option><option>5</option><option>12</option><option>18</option></select></div>
+  <div><label for="mHsn">4. HSN code</label><input id="mHsn" inputmode="numeric" placeholder="30049069"></div>
+  <div><label for="mGst">5. GST %</label><select id="mGst"><option>0</option><option>5</option><option>12</option><option>18</option></select></div>
  </div>
- <label for="mMfg">7. Manufactured by</label><input id="mMfg" placeholder="Cipla, FDCL, Centaur">
- <label for="mMkt">8. Marketed by</label><input id="mMkt" placeholder="Cipla Ltd, Sun Pharma">
- <label for="mCode">9. Barcode ID (optional)</label><input id="mCode">
+ <label for="mMfg">6. Manufactured by</label><input id="mMfg" placeholder="Cipla, FDCL, Centaur">
+ <label for="mMkt">7. Marketed by</label><input id="mMkt" placeholder="Cipla Ltd, Sun Pharma">
+ <label for="mCode">8. Barcode ID (optional)</label><input id="mCode">
  <div class="grid" style="margin-top:14px"><button class="btn out" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveMed()">Save medicine</button></div>
 </div></div>
 
@@ -193,8 +192,9 @@ let meds=[],masters=[],bills=[],purs=[],pv=null,pscanner=null,DB=null;
 let set={shop:'',addr:'',phone:'',dl:'',dl21:'',gstin:'',upi:'',paper:'thermal',gkey:'',seq:0};
 let cart=[],pay='cash',modalCtx=null,scanner=null,scanning=false,lastCode='',lastT=0,actx=null,tt;
 const med=id=>meds.find(m=>m.id===id);
+const unitsOf=(t,p)=>['Tablet','Capsule','Rotacap'].includes(t)?(parseInt(p)||1):1;
 const sf=n=>+(+n).toFixed(2),mx=(c,m)=>c.loose?m.stock*(m.units||1):m.stock;
-function migrate(){meds.forEach(b=>{b.id=b.id||uid();if(!b.mid){let m=masters.find(x=>x.name.toLowerCase()===String(b.name).toLowerCase());if(!m){m={id:uid(),name:b.name,type:'Other',pack:b.pack||'1',units:b.units||1,hsn:b.hsn||'',gst:b.gst||0,mfg:'',mkt:'',code:b.code||''};masters.push(m)}b.mid=m.id}});SV('ph_mas',masters);SV('ph_meds',meds)}
+function migrate(){meds.forEach(b=>{b.id=b.id||uid();if(!b.mid){let m=masters.find(x=>x.name.toLowerCase()===String(b.name).toLowerCase());if(!m){m={id:uid(),name:b.name,type:'Other',pack:b.pack||'1',units:b.units||1,hsn:b.hsn||'',gst:b.gst||0,mfg:'',mkt:'',code:b.code||''};masters.push(m)}b.mid=m.id}});masters.forEach(m=>{m.units=unitsOf(m.type,m.pack);syncMaster(m)});SV('ph_mas',masters);SV('ph_meds',meds)}
 function syncMaster(r){meds.forEach(b=>{if(b.mid===r.id)Object.assign(b,{name:r.name,type:r.type,pack:r.pack,units:r.units,hsn:r.hsn,gst:r.gst,mfg:r.mfg,mkt:r.mkt,code:r.code})})}const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fefo=code=>meds.filter(m=>m.code===code&&m.stock>0).sort((x,y)=>(expState(x.exp)==='expired')-(expState(y.exp)==='expired')||(expEnd(x.exp)||0)-(expEnd(y.exp)||0));
 
@@ -311,18 +311,17 @@ function renderChange(){
 }
 
 /* medicine master */
-function packU(){const d=/\d+/.exec($('#mPack').value),u=$('#mUnits');if(d&&!u.dataset.m)u.value=d[0]}
 function openModal(o){
  modalCtx=o;const m=o.edit?masters.find(x=>x.id===o.edit):null,v=(i,x)=>{$(i).value=x==null?'':x};
  $('#mTitle').textContent=m?'Edit medicine':'Add medicine';$('#mNew').style.display=o.fromScan?'block':'none';
  v('#mCode',m?m.code:o.code);$('#mCode').readOnly=!!o.fromScan;v('#mName',m&&m.name);v('#mType',m?m.type:'Tablet');v('#mPack',m&&m.pack);
- v('#mUnits',m&&m.units);delete $('#mUnits').dataset.m;v('#mHsn',m&&m.hsn);v('#mGst',m?m.gst:'12');v('#mMfg',m&&m.mfg);v('#mMkt',m&&m.mkt);
+ v('#mHsn',m&&m.hsn);v('#mGst',m?m.gst:'12');v('#mMfg',m&&m.mfg);v('#mMkt',m&&m.mkt);
  $('#modal').classList.add('on');setTimeout(()=>$('#mName').focus(),50);
 }
 function closeModal(){$('#modal').classList.remove('on');modalCtx=null}
 function saveMed(){
- const g=i=>$(i).value.trim(),name=g('#mName'),code=g('#mCode'),pack=g('#mPack'),units=parseInt(g('#mUnits'));
- if(!name)return toast('Enter the medicine name',1);if(!pack)return toast('Enter the pack size, e.g. 10T',1);if(!(units>=1))return toast('Enter units per pack',1);
+ const g=i=>$(i).value.trim(),name=g('#mName'),code=g('#mCode'),pack=g('#mPack');
+ if(!name)return toast('Enter the medicine name',1);if(!pack)return toast('Enter the quantity, e.g. 10 or 75ML',1);const units=unitsOf(g('#mType'),pack);
  const o=modalCtx||{},id=o.edit||uid();
  if(masters.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()&&x.pack.toLowerCase()===pack.toLowerCase()))return toast('This medicine and pack size already exist',1);
  if(code&&masters.some(x=>x.id!==id&&x.code===code))return toast('This barcode is linked to another medicine',1);
@@ -380,7 +379,7 @@ function printBill(b){
 }
 
 /* purchases */
-const PCOLS=[['name','Medicine',150],['pack','Pack',60],['mfg','Mfg',80],['hsn','HSN',80],['batch','Batch',80],['exp','Exp MM/YY',80],['qty','Qty',55,1],['free','Free Qty',60,1],['rate','Rate ₹',70,1],['pdp','Disc %',60,1],['gst','GST %',55,1],['mrp','Sale MRP ₹',75,1],['code','Barcode',115]];
+const PCOLS=[['sr','Sr. No.'],['hsn','HSN Code',80],['mfg','Mfg',80],['name','Medicine',150],['pack','Pkg',60],['batch','Batch',80],['exp','Expiry MM/YY',80],['mrp','MRP ₹',70,1],['qty','Qty',55,1],['free','Free',55,1],['rate','Rate ₹',70,1],['gst','GST %',55,1],['disc','Disc. (% / ₹)'],['amt','Amount ₹']];
 function pvNew(img){pv={sup:'',gstin:'',inv:'',date:new Date().toISOString().slice(0,10),bd:'',bda:'',bdm:'p',img:img||null,items:[]};if(!img)pvRow();renderPv()}
 function pvRow(it){pv.items.push(Object.assign({name:'',pack:'',mfg:'',hsn:'',batch:'',exp:'',qty:1,free:0,rate:0,pdp:'',pda:'',pm:'p',gst:12,mrp:0,code:''},it||{}))}
 function pvAdd(){pvRow();renderPv()}
@@ -401,18 +400,19 @@ function pvCalc(){
  const taxable=gross-pdt-bdv,fac=room>0?taxable/room:0;let tax=0;
  pv.items.forEach(it=>{tax+=it._a*fac*(parseFloat(it.gst)||0)/100});
  const raw=taxable+tax,net=Math.round(raw),T={gross,pdt,bdv,disc:pdt+bdv,taxable,cgst:tax/2,sgst:tax/2,ro:net-raw,net};
- const x=$('#psum');if(x)x.innerHTML=`<div><span>Gross Amount (Goods Value)</span><b>${inr(gross)}</b></div><div><span>Product Discount Total</span><b>− ${inr(pdt)}</b></div><div><span>Bill Discount</span><b>− ${inr(bdv)}</b></div><div><span>Taxable Value</span><b>${inr(taxable)}</b></div><div><span>CGST</span><b>${inr(T.cgst)}</b></div><div><span>SGST</span><b>${inr(T.sgst)}</b></div><div><span>Round off</span><b>${T.ro>=0?'+':'−'} ${Math.abs(T.ro).toFixed(2)}</b></div><div class="grand"><span>Net Amount Payable</span><span>${inr(net)}</span></div>`;
+ const x=$('#psum');if(x)x.innerHTML=`<div><span>Gross Amount (Goods Value)</span><b>${inr(gross)}</b></div><div><span>Total Discount (Product + Bill)</span><b>− ${inr(pdt+bdv)}</b></div><div><span>Taxable Value</span><b>${inr(taxable)}</b></div><div><span>CGST</span><b>${inr(T.cgst)}</b></div><div><span>SGST</span><b>${inr(T.sgst)}</b></div><div><span>Round off</span><b>${T.ro>=0?'+':'−'} ${Math.abs(T.ro).toFixed(2)}</b></div><div class="grand"><span>Net Payable Amount</span><span>${inr(net)}</span></div>`;
  return T;
 }
 function renderPv(){
  const b=$('#pvbox');if(!pv){b.innerHTML='';return}const r2=n=>n?+(+n).toFixed(2):'';
+ const cell=(i,it,[k,,w,n])=>k==='sr'?`<td><b>${i+1}</b></td>`:k==='disc'?`<td style="white-space:nowrap"><input id="pp${i}" style="min-width:58px;width:58px" type="number" min="0" step="any" placeholder="%" value="${r2(it.pdp)}" oninput="pvPd(${i},'p',this.value)"> <input id="pd${i}" style="min-width:72px;width:72px" type="number" min="0" step="any" placeholder="₹" value="${r2(it.pda)}" oninput="pvPd(${i},'a',this.value)"></td>`:k==='amt'?`<td><b id="pa${i}">0.00</b></td>`:`<td><input style="min-width:${w}px" ${n?'type="number" step="any"':''} value="${esc(it[k])}" oninput="pvSet(${i},'${k}',this.value)"></td>`;
  b.innerHTML=`<div class="card">${pv.img?`<img src="${pv.img}" style="max-width:100%;max-height:180px;border-radius:8px;margin-bottom:6px">`:''}
  <label>Distributor name</label><input value="${esc(pv.sup)}" oninput="pv.sup=this.value">
  <div class="grid"><div><label>Distributor GSTIN</label><input value="${esc(pv.gstin)}" style="text-transform:uppercase" oninput="pv.gstin=this.value"></div><div><label>Invoice No.</label><input value="${esc(pv.inv)}" oninput="pv.inv=this.value"></div>
  <div><label>Invoice date</label><input type="date" value="${esc(pv.date)}" oninput="pv.date=this.value"></div><div></div>
  <div><label>Bill discount (%)</label><input id="bdp" type="number" min="0" step="any" value="${r2(pv.bd)}" placeholder="0" oninput="pvBd('p',this.value)"></div>
  <div><label>Bill discount amount (₹)</label><input id="bda" type="number" min="0" step="any" value="${r2(pv.bda)}" placeholder="0" oninput="pvBd('a',this.value)"></div></div>
- <div style="overflow-x:auto;margin-top:10px"><table class="pt"><tr>${PCOLS.flatMap(c=>c[0]==='pdp'?[`<th>${c[1]}</th>`,'<th>Disc ₹</th>']:c[0]==='gst'?[`<th>${c[1]}</th>`,'<th>Amount ₹</th>']:[`<th>${c[1]}</th>`]).join('')}<th></th></tr>${pv.items.map((it,i)=>`<tr>${PCOLS.flatMap(([k,,w,n])=>{const c=`<td><input style="min-width:${w}px" ${n?'type="number" step="any"':''} value="${esc(it[k])}" oninput="pvSet(${i},'${k}',this.value)"></td>`;return k==='pdp'?[`<td><input id="pp${i}" style="min-width:60px" type="number" min="0" step="any" value="${r2(it.pdp)}" oninput="pvPd(${i},'p',this.value)"></td>`,`<td><input id="pd${i}" style="min-width:70px" type="number" min="0" step="any" value="${r2(it.pda)}" oninput="pvPd(${i},'a',this.value)"></td>`]:k==='gst'?[c,`<td><b id="pa${i}">0.00</b></td>`]:[c]}).join('')}<td style="white-space:nowrap"><button class="btn out sm" onclick="pscan(${i})" aria-label="Scan barcode">📷</button> <button class="x" onclick="pvDel(${i})" aria-label="Remove row">✕</button></td></tr>`).join('')}</table></div>
+ <div style="overflow-x:auto;margin-top:10px"><table class="pt"><tr>${PCOLS.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr>${pv.items.map((it,i)=>`<tr>${PCOLS.map(c=>cell(i,it,c)).join('')}<td style="white-space:nowrap"><button class="btn out sm" onclick="pscan(${i})" aria-label="Scan barcode">${it.code?'✓ ':''}📷</button> <button class="x" onclick="pvDel(${i})" aria-label="Remove row">✕</button></td></tr>`).join('')}</table></div>
  <div class="tot" id="psum" style="margin-top:10px"></div>
  <div class="grid" style="margin-top:10px"><button class="btn out" onclick="pvAdd()">+ Add item</button><button class="btn" onclick="pvConfirm()">Confirm &amp; Add to Stock</button></div><button class="btn out full" style="margin-top:8px" onclick="pv=null;renderPv()">Discard</button></div>`;
  pvCalc();
@@ -423,7 +423,7 @@ async function pvPhoto(inp){
  if(!set.gkey){toast('Add your Gemini API key in Settings, or use manual entry',1);return}
  try{
   st.textContent='Preparing photo…';const img=await compress(f);st.textContent='Reading bill with Gemini…';
-  const prompt='This is an Indian wholesale pharmacy purchase invoice (like Rajmane Medical Stores). Return ONLY JSON: {"supplierName":string,"supplierGstin":string,"invoiceNo":string,"invoiceDate":"YYYY-MM-DD","billDiscountPercent":number (cash/bill discount % printed on the invoice, else 0),"billDiscountAmount":number (bill discount in rupees, else 0),"grossAmount":number,"netAmount":number,"items":[{"hsnCode":string,"mfg":string (manufacturer),"medicineName":string,"packing":string (e.g. 10T, 75ML),"batchNumber":string,"expiryDate":"MM/YY","qty":number (billed qty only),"freeQty":number (free/scheme qty, else 0),"rate":number (purchase rate per pack),"productDiscountPercent":number (item discount %, else 0),"productDiscountAmount":number (item discount in rupees, else 0),"gstPercent":number (total GST %, e.g. 5, 12, 18),"mrp":number (printed MRP, else 0)}]}. Include every medicine line. Use empty string or 0 when unreadable. Do not invent values.';
+  const prompt='This is an Indian wholesale pharmacy purchase invoice (like Rajmane Medical Stores). Return ONLY JSON: {"supplierName":string,"supplierGstin":string,"invoiceNo":string,"invoiceDate":"YYYY-MM-DD","billDiscountPercent":number (cash/bill discount % printed on the invoice, else 0),"billDiscountAmount":number (bill discount in rupees, else 0),"grossAmount":number,"netAmount":number,"items":[{"srNo":number,"hsnCode":string,"mfg":string (manufacturer short code or name),"medicineName":string,"packing":string (e.g. 10T, 75ML, 60CA),"batchNumber":string,"expiryDate":"MM/YY","mrp":number (printed MRP, else 0),"qty":number (billed qty only),"freeQty":number (free/scheme qty, else 0),"rate":number (purchase rate per pack),"gstPercent":number (total GST %, e.g. 5, 12, 18),"productDiscountPercent":number (item discount %, else 0),"productDiscountAmount":number (item discount in rupees, else 0),"amount":number (row total as printed)}]}. Include every medicine line in the same left-to-right column order as the invoice. Use empty string or 0 when unreadable. Do not invent values.';
   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(set.gkey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}}]}],generationConfig:{responseMimeType:'application/json'}})});
   const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||'Gemini error '+r.status);
   const d=JSON.parse(j.candidates[0].content.parts.map(p=>p.text||'').join('').replace(/```json|```/g,'').trim()),ok=x=>/^\d{4}-\d{2}-\d{2}$/.test(x);
@@ -450,7 +450,7 @@ function pvConfirm(){
  pv.items.forEach(it=>{
   const name=String(it.name).trim(),pack=String(it.pack||'').trim(),code=String(it.code||'').trim(),batch=String(it.batch).trim(),q=(parseFloat(it.qty)||0)+(parseFloat(it.free)||0);
   let m=masters.find(x=>(code&&x.code===code)||(x.name.toLowerCase()===name.toLowerCase()&&(!pack||x.pack.toLowerCase()===pack.toLowerCase())));
-  if(!m){m={id:uid(),name,type:guess(name),pack:pack||'1',units:parseInt(pack)||1,hsn:'',gst:0,mfg:'',mkt:'',code};masters.push(m)}
+  if(!m){m={id:uid(),name,type:guess(name),pack:pack||'1',units:unitsOf(guess(name),pack),hsn:'',gst:0,mfg:'',mkt:'',code};masters.push(m)}
   m.hsn=String(it.hsn||'').trim()||m.hsn;if(!isNaN(parseFloat(it.gst)))m.gst=parseFloat(it.gst);m.mfg=String(it.mfg||'').trim()||m.mfg;if(!m.code&&code)m.code=code;
   syncMaster(m);
   const f={exp:it.exp,rate:parseFloat(it.rate)||0,mrp:parseFloat(it.mrp)||0},b=meds.find(x=>x.mid===m.id&&x.batch.toLowerCase()===batch.toLowerCase());
